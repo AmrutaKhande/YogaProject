@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Add Custom Yoga Pose</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .admin-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+        .admin-title {
+            color: #667eea;
+            margin-bottom: 30px;
+            text-align: center;
+            font-weight: 600;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        .form-control {
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 10px 15px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+        }
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .btn-upload {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .btn-upload:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .spinner-border {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <h1 class="admin-title">✨ Add Custom Yoga Pose</h1>
+        
+        <div class="success-message" id="successMsg"></div>
+        <div class="error-message" id="errorMsg"></div>
+        
+        <div class="loading-spinner" id="loadingSpinner">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Extracting pose keypoints...</p>
+        </div>
+
+        <form id="addPoseForm" enctype="multipart/form-data">
+            <div class="mb-3">
+                <label for="poseName" class="form-label">Pose Name *</label>
+                <input 
+                    type="text" 
+                    class="form-control" 
+                    id="poseName" 
+                    name="pose_name" 
+                    placeholder="e.g., Downward Dog" 
+                    required
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="imageFile" class="form-label">Upload Image *</label>
+                <input 
+                    type="file" 
+                    class="form-control" 
+                    id="imageFile" 
+                    name="image" 
+                    accept="image/*" 
+                    required
+                >
+                <small class="text-muted">Supported formats: JPG, PNG, BMP</small>
+            </div>
+
+            <button type="submit" class="btn btn-upload">Upload & Detect Pose</button>
+        </form>
+
+        <div id="poseResult" style="display: none; margin-top: 20px;">
+            <h5 class="text-success">✓ Pose Successfully Added!</h5>
+            <p id="resultDetails"></p>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('addPoseForm');
+        const successMsg = document.getElementById('successMsg');
+        const errorMsg = document.getElementById('errorMsg');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const poseResult = document.getElementById('poseResult');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            successMsg.style.display = 'none';
+            errorMsg.style.display = 'none';
+            loadingSpinner.style.display = 'block';
+            poseResult.style.display = 'none';
+
+            const formData = new FormData(form);
+
+            try {
+                const response = await fetch('/admin/add_pose', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                loadingSpinner.style.display = 'none';
+
+                if (response.ok) {
+                    successMsg.textContent = '✓ Pose uploaded successfully! Keypoints extracted and stored.';
+                    successMsg.style.display = 'block';
+                    
+                    const resultDetails = `
+                        <strong>Pose Name:</strong> ${data.pose.pose_name}<br>
+                        <strong>Image Path:</strong> ${data.pose.image_path}<br>
+                        <strong>Keypoints Extracted:</strong> ${JSON.parse(data.pose.keypoints).length}
+                    `;
+                    document.getElementById('resultDetails').innerHTML = resultDetails;
+                    poseResult.style.display = 'block';
+                    
+                    form.reset();
+                    setTimeout(() => {
+                        successMsg.style.display = 'none';
+                    }, 5000);
+                } else {
+                    errorMsg.textContent = `❌ Error: ${data.error || 'Failed to upload pose'}`;
+                    errorMsg.style.display = 'block';
+                }
+            } catch (error) {
+                loadingSpinner.style.display = 'none';
+                errorMsg.textContent = `❌ Error: ${error.message}`;
+                errorMsg.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
